@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard | Campus Placement Cell{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h4 class="fw-bold mb-1">{{ student.first_name }} {{ student.last_name }}</h4>
+          <div class="text-muted small">
+            USN: <strong>{{ student.usn }}</strong> &bull;
+            Branch: <strong>{{ student.branch_name }}</strong> &bull;
+            CGPA: <strong>{{ "%.2f"|format(student.cgpa) }}</strong> &bull;
+            Batch: <strong>{{ student.grad_year }}</strong>
+          </div>
+          <div class="small mt-2">
+            <span class="text-muted">Skills:</span> {{ student.skills or 'None listed' }}
+          </div>
+        </div>
+        <div class="text-end">
+          <span class="badge fs-6 {% if student.placed_status == 'Placed' %}bg-success{% else %}bg-secondary{% endif %}">
+            {{ student.placed_status }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="row g-2 h-100">
+      <div class="col-4">
+        <div class="card kpi-card h-100 text-center p-2 justify-content-center">
+          <div class="fs-4 fw-bold text-primary">{{ counts.total_apps }}</div>
+          <div class="small text-muted">Applied</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="card kpi-card h-100 text-center p-2 justify-content-center">
+          <div class="fs-4 fw-bold text-info">{{ counts.shortlisted_apps }}</div>
+          <div class="small text-muted">Shortlisted</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <a href="{{ url_for('student_offers') }}" class="text-decoration-none">
+          <div class="card kpi-card h-100 text-center p-2 justify-content-center border-warning">
+            <div class="fs-4 fw-bold text-warning">{{ counts.pending_offers }}</div>
+            <div class="small text-muted">Pending Offers</div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="GET" action="{{ url_for('student_dashboard') }}" class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Search Company / Role</label>
+        <input type="text" name="q" class="form-control" placeholder="e.g. Google, SDE" value="{{ filters.q }}" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Job Type</label>
+        <select name="job_type" class="form-select">
+          <option value="All" {% if filters.job_type == 'All' %}selected{% endif %}>All Types</option>
+          <option value="Placement" {% if filters.job_type == 'Placement' %}selected{% endif %}>Placement</option>
+          <option value="Internship" {% if filters.job_type == 'Internship' %}selected{% endif %}>Internship</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Min Package (Annualized LPA)</label>
+        <input type="number" step="0.5" min="0" name="min_package" class="form-control" placeholder="e.g. 10" value="{{ filters.min_package }}" />
+      </div>
+      <div class="col-md-2">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="eligible_only" value="1" id="eligibleOnlyCheck" {% if filters.eligible_only %}checked{% endif %} />
+          <label class="form-check-label small fw-semibold" for="eligibleOnlyCheck">Eligible Only</label>
+        </div>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary w-100">Filter</button>
+        <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Open Jobs Table (from open_jobs_view) -->
+<div class="card mb-4">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h5 class="mb-0 fw-bold">Open Placement &amp; Internship Drives <span class="badge bg-light text-dark border ms-1">{{ open_jobs|length }}</span></h5>
+    <small class="text-muted">Source: <code>open_jobs_view</code> &bull; Applying invokes <code>trg_validate_application</code></small>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Company &amp; Role</th>
+          <th>Type</th>
+          <th>CTC / Stipend</th>
+          <th>Min CGPA</th>
+          <th>Eligible Branches</th>
+          <th>Deadline</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for j in open_jobs %}
+        {% set is_eligible = (j.branch_ok == 1 and j.cgpa_ok == 1) %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ j.company_name }}</div>
+            <div class="small text-primary">{{ j.role }}</div>
+            <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ j.locations or 'Multiple' }}</div>
+          </td>
+          <td>
+            <span class="badge {% if j.job_type == 'Placement' %}bg-primary-subtle text-primary{% else %}bg-info-subtle text-info-emphasis{% endif %}">
+              {{ j.job_type }}
+            </span>
+          </td>
+          <td class="fw-semibold">{{ j.ctc_or_stipend|fmt_pkg(j.job_type) }}</td>
+          <td>
+            <span class="{% if j.cgpa_ok == 1 %}text-success{% else %}text-danger fw-semibold{% endif %}">
+              {{ "%.2f"|format(j.min_cgpa) }}
+            </span>
+          </td>
+          <td><small>{{ j.eligible_branches }}</small></td>
+          <td>{{ j.deadline }}</td>
+          <td>
+            {% if j.my_app_status %}
+              <span class="badge bg-secondary">{{ j.my_app_status }}</span>
+            {% else %}
+              <form method="POST" action="{{ url_for('student_apply', job_id=j.job_id) }}">
+                <button type="submit" class="btn btn-sm {% if is_eligible %}btn-primary{% else %}btn-outline-danger{% endif %}">
+                  {% if is_eligible %}
+                    Apply Now
+                  {% else %}
+                    Test Trigger Apply
+                  {% endif %}
+                </button>
+              </form>
+              {% if not is_eligible %}
+                <div class="text-danger" style="font-size: 0.72rem;">
+                  {% if j.cgpa_ok == 0 %}CGPA &lt; {{ "%.2f"|format(j.min_cgpa) }}{% endif %}
+                  {% if j.branch_ok == 0 %}Branch ineligible{% endif %}
+                </div>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No open drives match your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Closed Drives Section for Trigger Demonstration -->
+{% if closed_jobs %}
+<div class="card border-secondary-subtle">
+  <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+    <span class="small fw-semibold text-secondary">Recently Closed / Expired Drives (Viva Trigger Demo)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Company</th>
+          <th>Role</th>
+          <th>Deadline</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cj in closed_jobs %}
+        <tr>
+          <td>{{ cj.company_name }}</td>
+          <td>{{ cj.role }}</td>
+          <td class="text-danger">{{ cj.deadline }}</td>
+          <td><span class="badge bg-dark">{{ cj.status }}</span></td>
+          <td>
+            <form method="POST" action="{{ url_for('student_apply', job_id=cj.job_id) }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Test Deadline Trigger</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

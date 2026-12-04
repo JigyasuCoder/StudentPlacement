@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Placement Analytics | Campus Placement Cell{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Placement Analytics Dashboard</h3>
+    <p class="text-muted small mb-0">Live charts and tables generated directly from the 10 SQL queries in <code>queries.sql</code>.</p>
+  </div>
+  <a href="{{ url_for('sql_console') }}" class="btn btn-dark btn-sm">
+    <i class="bi bi-terminal me-1"></i>View SQL Console
+  </a>
+</div>
+
+<!-- Charts Grid -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold py-3">Branch-wise Placement % (Query 1)</div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="branchPlacementChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold py-3">Top Companies: Avg vs Max Package (Query 2)</div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="packageDistChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold py-3">Round Elimination Funnel (Query 5)</div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="roundEliminationChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold py-3">Top 10 Skills of Placed Students (Query 6)</div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="topSkillsChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold py-3">Month-wise Application Volume (Query 9)</div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="monthlyAppsChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- All 10 Query Result Tables -->
+<h4 class="fw-bold mb-3">Detailed Query Reports (Queries 1–10)</h4>
+<div class="row g-4">
+  {% for q in query_results %}
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="badge bg-primary me-2">Query {{ q.id }}</span>
+          <span class="fw-bold">{{ q.title }}</span>
+          <div class="small text-muted mt-1">{{ q.question }}</div>
+        </div>
+        <div class="d-flex gap-1 align-items-center">
+          {% for tag in q.concepts %}
+            <span class="badge bg-light text-dark border">{{ tag }}</span>
+          {% endfor %}
+          <span class="badge bg-success-subtle text-success-emphasis ms-2">{{ q.row_count }} rows ({{ q.elapsed_ms }} ms)</span>
+        </div>
+      </div>
+      <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+        <table class="table table-sm table-striped table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              {% for col in q.columns %}
+                <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in q.rows %}
+              <tr>
+                {% for col in q.columns %}
+                  <td>{{ row[col] }}</td>
+                {% endfor %}
+              </tr>
+            {% else %}
+              <tr><td class="text-muted text-center py-3">No rows returned.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  const analyticsPayload = {{ chart_payload|tojson }};
+  renderAnalyticsCharts(analyticsPayload);
+</script>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Applications, Rounds &amp; Offers | Campus Placement Cell{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Applications, Round Results &amp; Offers</h3>
+    <p class="text-muted small mb-0">Update application stages, score recruitment rounds, and issue placement offers.</p>
+  </div>
+  <form method="GET" action="{{ url_for('admin_applications') }}" class="d-flex flex-wrap gap-2">
+    <select name="job_id" class="form-select form-select-sm" style="width: 260px;">
+      <option value="">All Job Postings</option>
+      {% for j in jobs %}
+        <option value="{{ j.job_id }}" {% if filters.job_id == j.job_id|string %}selected{% endif %}>
+          {{ j.company_name }} — {{ j.role }}
+        </option>
+      {% endfor %}
+    </select>
+    <select name="status" class="form-select form-select-sm" style="width: 150px;">
+      <option value="">All Statuses</option>
+      {% for st in ['Applied', 'Shortlisted', 'Rejected', 'Selected'] %}
+        <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+    <a href="{{ url_for('admin_applications') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>App</th>
+          <th>Student</th>
+          <th>Company &amp; Role</th>
+          <th>Status</th>
+          <th>Round Evaluations</th>
+          <th>Offer</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in applications %}
+        <tr>
+          <td class="text-muted small">#{{ a.app_id }}</td>
+          <td>
+            <div class="fw-semibold">{{ a.student_name }}</div>
+            <div class="small text-muted">{{ a.usn }} &bull; {{ a.branch_name }} &bull; CGPA {{ "%.2f"|format(a.cgpa) }}</div>
+          </td>
+          <td>
+            <div class="fw-semibold">{{ a.company_name }}</div>
+            <div class="small text-primary">{{ a.role }}</div>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_update_app_status', app_id=a.app_id) }}" class="d-flex gap-1">
+              <select name="status" class="form-select form-select-sm" style="width: 120px;">
+                {% for st in ['Applied', 'Shortlisted', 'Rejected', 'Selected'] %}
+                  <option value="{{ st }}" {% if a.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-outline-primary">Set</button>
+            </form>
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-1 mb-1">
+              {% for r in a.rounds %}
+                <span class="badge {% if r.result == 'Pass' %}bg-success-subtle text-success-emphasis border border-success-subtle{% elif r.result == 'Fail' %}bg-danger-subtle text-danger-emphasis border border-danger-subtle{% else %}bg-light text-muted border{% endif %}">
+                  R{{ r.round_no }} {{ r.round_type }}:
+                  {% if r.result %}{{ r.result }} ({{ "%.0f"|format(r.score) }}){% else %}—{% endif %}
+                </span>
+              {% endfor %}
+            </div>
+            <button class="btn btn-sm btn-link p-0 text-decoration-none" data-bs-toggle="modal" data-bs-target="#roundModal{{ a.app_id }}">
+              + Record Round Score
+            </button>
+          </td>
+          <td>
+            {% if a.offer_id %}
+              <div class="fw-semibold text-success">₹{{ "%.2f"|format(a.offer_package) }} LPA</div>
+              <div class="small">
+                {% if a.offer_accepted == 1 %}
+                  <span class="badge bg-success">Accepted</span>
+                {% elif a.offer_accepted == 0 %}
+                  <span class="badge bg-danger">Declined</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark">Pending</span>
+                {% endif %}
+              </div>
+            {% else %}
+              <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#offerModal{{ a.app_id }}">
+                Issue Offer
+              </button>
+            {% endif %}
+          </td>
+        </tr>
+
+        <!-- Record Round Result Modal -->
+        <div class="modal fade" id="roundModal{{ a.app_id }}" tabindex="-1">
+          <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+              <form method="POST" action="{{ url_for('admin_save_round_result', app_id=a.app_id) }}">
+                <input type="hidden" name="job_id" value="{{ a.job_id }}" />
+                <div class="modal-header">
+                  <h6 class="modal-title">Round Result (#{{ a.app_id }})</h6>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Round</label>
+                    <select name="round_no" class="form-select" required>
+                      {% for r in a.rounds %}
+                        <option value="{{ r.round_no }}">Round {{ r.round_no }} — {{ r.round_type }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Result</label>
+                    <select name="result" class="form-select" required>
+                      <option value="Pass">Pass</option>
+                      <option value="Fail">Fail</option>
+                    </select>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Score (0 - 100)</label>
+                    <input type="number" step="0.5" min="0" max="100" name="score" class="form-control" value="78" required />
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="submit" class="btn btn-primary btn-sm w-100">Save Round Result</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Issue Offer Modal -->
+        {% if not a.offer_id %}
+        <div class="modal fade" id="offerModal{{ a.app_id }}" tabindex="-1">
+          <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+              <form method="POST" action="{{ url_for('admin_issue_offer', app_id=a.app_id) }}">
+                <div class="modal-header">
+                  <h6 class="modal-title">Issue Offer to {{ a.usn }}</h6>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                  <div class="small text-muted mb-2">{{ a.company_name }} — {{ a.role }}</div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Package (LPA)</label>
+                    <input type="number" step="0.1" min="1" name="package" class="form-control" value="{{ a.ctc_or_stipend if a.job_type == 'Placement' else 10.0 }}" required />
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Joining Date</label>
+                    <input type="date" name="joining_date" class="form-control" required />
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="submit" class="btn btn-success btn-sm w-100">Issue Offer</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        {% else %}
+        <tr><td colspan="6" class="text-center py-4 text-muted">No applications found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

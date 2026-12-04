@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}My Offers | Campus Placement Cell{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">My Job Offers</h3>
+    <p class="text-muted small mb-0">
+      Accepting an offer invokes stored procedure <code>accept_offer(offer_id)</code> inside an ACID transaction,
+      automatically declining any other pending offers and triggering <code>placed_status = 'Placed'</code>.
+    </p>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for o in offers %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100 {% if o.accepted == 1 %}border-success{% elif o.accepted is none %}border-warning{% endif %}">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+        <div>
+          <h5 class="fw-bold mb-0">{{ o.company_name }}</h5>
+          <small class="text-muted">{{ o.industry }}</small>
+        </div>
+        {% if o.accepted == 1 %}
+          <span class="badge bg-success">Accepted</span>
+        {% elif o.accepted == 0 %}
+          <span class="badge bg-danger">Declined</span>
+        {% else %}
+          <span class="badge bg-warning text-dark">Pending Decision</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="mb-2"><strong>Role:</strong> {{ o.role }} ({{ o.job_type }})</div>
+        <div class="mb-2"><strong>Offered Package:</strong> <span class="fs-5 fw-bold text-primary">₹{{ "%.2f"|format(o.package) }} LPA</span></div>
+        <div class="mb-3 text-muted small"><strong>Joining Date:</strong> {{ o.joining_date }}</div>
+
+        {% if o.accepted is none %}
+          <form method="POST" action="{{ url_for('student_accept_offer', offer_id=o.offer_id) }}">
+            <button type="submit" class="btn btn-success w-100">
+              <i class="bi bi-check-circle me-1"></i>Accept Offer (Atomic Transaction)
+            </button>
+          </form>
+        {% elif o.accepted == 1 %}
+          <div class="alert alert-success py-2 small mb-0">
+            <i class="bi bi-patch-check-fill me-1"></i>You accepted this offer.
+          </div>
+        {% else %}
+          <div class="alert alert-secondary py-2 small mb-0">
+            Offer declined (either manually or by accepting another offer).
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="card p-5 text-center text-muted">
+      You have no offers yet. Check <a href="{{ url_for('student_applications') }}">My Applications</a> for round updates.
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

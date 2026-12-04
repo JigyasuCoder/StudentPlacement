@@ -1,0 +1,6 @@
+{
+  "name": "Campus Placement & Internship Management System",
+  "description": "Full-stack DBMS micro project built with MySQL 8, Python Flask (raw parameterized SQL), Bootstrap 5, and Chart.js.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

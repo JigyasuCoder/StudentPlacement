@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Sign In | Campus Placement Cell{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-2">
+  <div class="col-lg-10">
+    <div class="text-center mb-4">
+      <h2 class="fw-bold mb-1">Campus Placement &amp; Internship Management System</h2>
+      <p class="text-muted mb-0">Raw MySQL 8 + Python Flask DBMS Portal — Select a role to continue</p>
+    </div>
+
+    {% if db_error %}
+    <div class="alert alert-danger">
+      <strong>Database Connection Error:</strong> {{ db_error }}<br />
+      <small>Ensure MySQL 8 is running and you have executed <code>schema.sql</code>, <code>features.sql</code>, and <code>seed.sql</code>, and configured <code>.env</code>.</small>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+      <!-- Admin / Coordinator Card -->
+      <div class="col-md-5">
+        <div class="card h-100">
+          <div class="card-header bg-dark text-white py-3">
+            <h5 class="mb-0"><i class="bi bi-shield-lock me-2"></i>Admin / Coordinator Portal</h5>
+          </div>
+          <div class="card-body d-flex flex-column">
+            <p class="text-muted small">
+              Manage recruiting companies, publish placement &amp; internship drives, update student records, score interview rounds, and issue job offers.
+            </p>
+            <form method="POST" action="{{ url_for('login') }}" class="mt-auto">
+              <input type="hidden" name="role" value="admin" />
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Select Placement Coordinator</label>
+                <select name="coord_id" class="form-select" required>
+                  {% for c in coordinators %}
+                    <option value="{{ c.coord_id }}">{{ c.name }} ({{ c.email }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <button type="submit" class="btn btn-dark w-100">
+                <i class="bi bi-box-arrow-in-right me-1"></i>Sign In as Coordinator
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Student Card -->
+      <div class="col-md-7">
+        <div class="card h-100">
+          <div class="card-header bg-primary text-white py-3">
+            <h5 class="mb-0"><i class="bi bi-mortarboard me-2"></i>Student Portal</h5>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small">
+              Browse open drives, test eligibility triggers, track round-by-round results, and accept offers atomically via stored procedure.
+            </p>
+            <form method="POST" action="{{ url_for('login') }}" class="row g-2 align-items-end mb-3">
+              <input type="hidden" name="role" value="student" />
+              <div class="col-sm-8">
+                <label class="form-label fw-semibold">Enter Student USN</label>
+                <input type="text" name="usn" id="usnInput" class="form-control text-uppercase" placeholder="e.g. 1RV23CS001" value="1RV23CS001" required />
+              </div>
+              <div class="col-sm-4">
+                <button type="submit" class="btn btn-primary w-100">
+                  <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+                </button>
+              </div>
+            </form>
+
+            <div class="small fw-semibold text-secondary mb-2">Quick-Pick Demo Students (click to fill USN):</div>
+            <div class="table-responsive" style="max-height: 230px; overflow-y: auto;">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>USN</th>
+                    <th>Name</th>
+                    <th>Branch</th>
+                    <th>CGPA</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for s in sample_students %}
+                  <tr style="cursor:pointer;" onclick="document.getElementById('usnInput').value='{{ s.usn }}'">
+                    <td class="fw-semibold text-primary">{{ s.usn }}</td>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.branch_name }}</td>
+                    <td>{{ "%.2f"|format(s.cgpa) }}</td>
+                    <td>
+                      {% if s.pending_offers > 0 %}
+                        <span class="badge bg-warning text-dark">{{ s.pending_offers }} Pending Offer(s)</span>
+                      {% elif s.placed_status == 'Placed' %}
+                        <span class="badge bg-success">Placed</span>
+                      {% else %}
+                        <span class="badge bg-secondary">Unplaced</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

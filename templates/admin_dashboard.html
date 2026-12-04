@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Admin Overview | Campus Placement Cell{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Placement Cell Overview</h3>
+    <p class="text-muted small mb-0">Live metrics powered by MySQL views (<code>branch_placement_stats</code>, <code>placed_students_summary</code>) and stored function <code>get_placement_percentage()</code>.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin_jobs') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Post New Drive</a>
+    <a href="{{ url_for('analytics') }}" class="btn btn-outline-dark btn-sm"><i class="bi bi-bar-chart-line me-1"></i>Full Analytics</a>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card kpi-card p-3">
+      <div class="small text-muted">Total Students</div>
+      <div class="fs-3 fw-bold">{{ kpis.total_students }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card kpi-card p-3">
+      <div class="small text-muted">Placed Students</div>
+      <div class="fs-3 fw-bold text-success">{{ kpis.placed_students }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card kpi-card p-3">
+      <div class="small text-muted">Companies</div>
+      <div class="fs-3 fw-bold text-primary">{{ kpis.total_companies }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card kpi-card p-3">
+      <div class="small text-muted">Open Drives</div>
+      <div class="fs-3 fw-bold text-info">{{ kpis.open_jobs }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card kpi-card p-3">
+      <div class="small text-muted">Applications</div>
+      <div class="fs-3 fw-bold">{{ kpis.total_applications }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card kpi-card p-3">
+      <div class="small text-muted">Highest CTC</div>
+      <div class="fs-3 fw-bold text-warning">₹{{ kpis.highest_package or 0 }}L</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Branch Placement Stats View -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold">Branch Placement Statistics</h6>
+        <code>branch_placement_stats</code>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Branch</th>
+              <th>HOD</th>
+              <th>Placed / Total</th>
+              <th>Placement %</th>
+              <th>Avg / Max LPA</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in branch_stats %}
+            <tr>
+              <td class="fw-bold">{{ b.branch_name }}</td>
+              <td class="small text-muted">{{ b.hod_name }}</td>
+              <td>{{ b.placed_students }} / {{ b.total_students }}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height: 8px;">
+                    <div class="progress-bar bg-success" style="width: {{ b.placement_percentage }}%"></div>
+                  </div>
+                  <span class="small fw-semibold">{{ b.placement_percentage }}%</span>
+                </div>
+              </td>
+              <td class="small">
+                ₹{{ b.avg_package_lpa or '—' }} / ₹{{ b.max_package_lpa or '—' }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Placed Students Summary View -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold">Top Accepted Placements</h6>
+        <code>placed_students_summary</code>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Branch</th>
+              <th>Company</th>
+              <th>Role</th>
+              <th>Package</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in recent_placed %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ p.student_name }}</div>
+                <div class="small text-muted">{{ p.usn }} (CGPA {{ p.cgpa }})</div>
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ p.branch_name }}</span></td>
+              <td class="fw-semibold">{{ p.company_name }}</td>
+              <td class="small">{{ p.role }}</td>
+              <td class="fw-bold text-success">₹{{ "%.2f"|format(p.package_lpa) }} LPA</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

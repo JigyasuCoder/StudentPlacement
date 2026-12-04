@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}My Applications | Campus Placement Cell{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">My Applications &amp; Round Results</h3>
+    <p class="text-muted small mb-0">Track your progress across Aptitude, Technical, and HR weak-entity rounds.</p>
+  </div>
+  <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Browse Open Drives
+  </a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>App ID</th>
+          <th>Company &amp; Role</th>
+          <th>Type</th>
+          <th>Package / Stipend</th>
+          <th>Applied Date</th>
+          <th>Status</th>
+          <th>Round-by-Round Results</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in applications %}
+        <tr>
+          <td class="text-muted">#{{ a.app_id }}</td>
+          <td>
+            <div class="fw-semibold">{{ a.company_name }}</div>
+            <div class="small text-primary">{{ a.role }}</div>
+          </td>
+          <td><span class="badge bg-light text-dark border">{{ a.job_type }}</span></td>
+          <td class="fw-semibold">{{ a.ctc_or_stipend|fmt_pkg(a.job_type) }}</td>
+          <td>{{ a.applied_date }}</td>
+          <td>
+            {% if a.status == 'Selected' %}
+              <span class="badge bg-success">Selected</span>
+            {% elif a.status == 'Shortlisted' %}
+              <span class="badge bg-info text-dark">Shortlisted</span>
+            {% elif a.status == 'Rejected' %}
+              <span class="badge bg-danger">Rejected</span>
+            {% else %}
+              <span class="badge bg-secondary">Applied</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-2">
+              {% for r in a.rounds %}
+                <div class="border rounded px-2 py-1 bg-light small">
+                  <strong>R{{ r.round_no }} ({{ r.round_type }}):</strong>
+                  {% if r.result == 'Pass' %}
+                    <span class="text-success fw-semibold">Pass ({{ "%.1f"|format(r.score) }})</span>
+                  {% elif r.result == 'Fail' %}
+                    <span class="text-danger fw-semibold">Fail ({{ "%.1f"|format(r.score) }})</span>
+                  {% else %}
+                    <span class="text-muted">Pending</span>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">You have not applied to any drives yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
