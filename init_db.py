@@ -13,8 +13,11 @@ Usage:
 
 import os
 import sys
+import threading
 import mysql.connector
 from db import get_db_config
+
+_init_lock = threading.Lock()
 
 
 def split_sql_statements(sql_text: str) -> list[str]:
@@ -73,14 +76,15 @@ def is_already_initialized(cursor, db_name: str) -> bool:
     return bool(row and row[0] > 0)
 
 
-def main():
-    if_empty = "--if-empty" in sys.argv
-    # Connect without specifying database first so schema.sql can CREATE DATABASE
-    cfg = get_db_config(include_database=False)
-    target_db = os.getenv("DB_NAME") or "campus_placement_db"
-    print(f"Connecting to MySQL at {cfg['host']}:{cfg['port']} as {cfg['user']}...")
-
-    try:
+def ensure_initialized(force: bool = False) -> bool:
+    """
+    Initialize schema.sql, features.sql, and seed.sql if the target database
+    or Student table does not exist yet (or always when force=True).
+    Returns True if initialization ran, False if already initialized.
+    """
+    with _init_lock:
+        cfg = get_db_config(include_database=False)
+        target_db = get_db_config(include_database=True)["database"]
         conn = mysql.connector.connect(
             host=cfg["host"],
             port=cfg["port"],
@@ -90,28 +94,37 @@ def main():
             collation="utf8mb4_unicode_ci",
             autocommit=True,
         )
+        cursor = conn.cursor()
+        try:
+            if not force and is_already_initialized(cursor, target_db):
+                return False
+
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            for filename in ("schema.sql", "features.sql", "seed.sql"):
+                path = os.path.join(base_dir, filename)
+                count = run_sql_file(cursor, path)
+                print(f"[init_db] Executed {filename}: {count} statement(s).")
+            return True
+        finally:
+            cursor.close()
+            conn.close()
+
+
+def main():
+    if_empty = "--if-empty" in sys.argv
+    cfg = get_db_config(include_database=False)
+    print(f"Connecting to MySQL at {cfg['host']}:{cfg['port']} as {cfg['user']}...")
+    try:
+        ran = ensure_initialized(force=not if_empty)
+        if ran:
+            print("Database initialization complete!")
+        else:
+            print("Database already initialized; skipping.")
     except mysql.connector.Error as err:
         if if_empty:
-            print(f"[init_db] Skipping auto-init (MySQL not reachable yet): {err}")
+            print(f"[init_db] Skipping auto-init (MySQL not ready yet): {err}")
             return
         raise
-
-    cursor = conn.cursor()
-
-    try:
-        if if_empty and is_already_initialized(cursor, target_db):
-            print(f"[init_db] Database '{target_db}' already initialized; skipping.")
-            return
-
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        for filename in ("schema.sql", "features.sql", "seed.sql"):
-            path = os.path.join(base_dir, filename)
-            count = run_sql_file(cursor, path)
-            print(f"Executed {filename}: {count} SQL statement(s) succeeded.")
-        print("Database initialization complete!")
-    finally:
-        cursor.close()
-        conn.close()
 
 
 if __name__ == "__main__":

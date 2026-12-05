@@ -36,6 +36,7 @@ from dotenv import load_dotenv
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from db import call_stored_proc, execute_write, get_connection, query_all, query_one
+from init_db import ensure_initialized
 
 load_dotenv()
 
@@ -414,7 +415,24 @@ def login():
                LIMIT 25"""
         )
     except mysql.connector.Error as err:
-        db_error = str(err)
+        if err.errno in (1049, 1146):
+            try:
+                ensure_initialized(force=False)
+                coordinators = query_all("SELECT coord_id, name, email FROM Coordinator ORDER BY coord_id")
+                sample_students = query_all(
+                    """SELECT s.usn, s.first_name, s.last_name, b.branch_name, s.cgpa, s.placed_status,
+                              (SELECT COUNT(*) FROM Offer o
+                               JOIN Application a ON o.app_id = a.app_id
+                               WHERE a.usn = s.usn AND o.accepted IS NULL) AS pending_offers
+                       FROM Student s
+                       JOIN Branch b ON s.branch_id = b.branch_id
+                       ORDER BY pending_offers DESC, s.cgpa DESC
+                       LIMIT 25"""
+                )
+            except mysql.connector.Error as init_err:
+                db_error = str(init_err)
+        else:
+            db_error = str(err)
 
     return render_template(
         "login.html",
