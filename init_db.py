@@ -2,14 +2,17 @@
 Campus Placement & Internship Management System
 File: init_db.py
 Description:
-    Convenience script to execute schema.sql, features.sql, and seed.sql in
-    order against any MySQL 8 database (local or Railway) without needing the
-    `mysql` CLI binary installed. Reads connection details from .env / env vars.
+    Executes schema.sql, features.sql, and seed.sql in order against any
+    MySQL 8 database (local or Railway).
+    Supports `--if-empty` for safe automatic startup initialization on Railway
+    without overwriting existing data on subsequent restarts.
 Usage:
-    python init_db.py
+    python init_db.py              # Always (re)initialize database
+    python init_db.py --if-empty   # Initialize only if tables do not exist yet
 """
 
 import os
+import sys
 import mysql.connector
 from db import get_db_config
 
@@ -57,23 +60,49 @@ def run_sql_file(cursor, filepath: str) -> int:
     return len(statements)
 
 
+def is_already_initialized(cursor, db_name: str) -> bool:
+    cursor.execute(
+        """
+        SELECT COUNT(*)
+        FROM information_schema.tables
+        WHERE table_schema = %s AND table_name = 'Student'
+        """,
+        (db_name,),
+    )
+    row = cursor.fetchone()
+    return bool(row and row[0] > 0)
+
+
 def main():
+    if_empty = "--if-empty" in sys.argv
     # Connect without specifying database first so schema.sql can CREATE DATABASE
     cfg = get_db_config(include_database=False)
+    target_db = os.getenv("DB_NAME") or "campus_placement_db"
     print(f"Connecting to MySQL at {cfg['host']}:{cfg['port']} as {cfg['user']}...")
 
-    conn = mysql.connector.connect(
-        host=cfg["host"],
-        port=cfg["port"],
-        user=cfg["user"],
-        password=cfg["password"],
-        charset="utf8mb4",
-        collation="utf8mb4_unicode_ci",
-        autocommit=True,
-    )
+    try:
+        conn = mysql.connector.connect(
+            host=cfg["host"],
+            port=cfg["port"],
+            user=cfg["user"],
+            password=cfg["password"],
+            charset="utf8mb4",
+            collation="utf8mb4_unicode_ci",
+            autocommit=True,
+        )
+    except mysql.connector.Error as err:
+        if if_empty:
+            print(f"[init_db] Skipping auto-init (MySQL not reachable yet): {err}")
+            return
+        raise
+
     cursor = conn.cursor()
 
     try:
+        if if_empty and is_already_initialized(cursor, target_db):
+            print(f"[init_db] Database '{target_db}' already initialized; skipping.")
+            return
+
         base_dir = os.path.dirname(os.path.abspath(__file__))
         for filename in ("schema.sql", "features.sql", "seed.sql"):
             path = os.path.join(base_dir, filename)

@@ -4,4 +4,4 @@ providers = ["python"]
 nixPkgs = ["python311"]
 
 [start]
-cmd = "gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4"
+cmd = "python init_db.py --if-empty && gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4"
