@@ -28,7 +28,8 @@ def get_db_config(include_database: bool = True) -> dict:
     Railway's MYSQL_URL or MYSQLHOST/MYSQLPORT/MYSQLUSER/MYSQLPASSWORD/MYSQLDATABASE.
     """
     mysql_url = os.getenv("MYSQL_URL") or os.getenv("DATABASE_URL")
-    if mysql_url and not os.getenv("DB_HOST"):
+    db_host = os.getenv("DB_HOST", "").strip()
+    if mysql_url and db_host in ("", "127.0.0.1", "localhost"):
         parsed = urlparse(mysql_url)
         cfg = {
             "host": parsed.hostname or "127.0.0.1",
