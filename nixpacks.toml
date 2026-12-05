@@ -1,0 +1,7 @@
+providers = ["python"]
+
+[phases.setup]
+nixPkgs = ["python311"]
+
+[start]
+cmd = "gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4"

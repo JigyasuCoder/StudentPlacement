@@ -6,9 +6,12 @@ Description:
     NO ORM is used — all database operations execute explicit, parameterized
     SQL statements (%s placeholders) to prevent SQL injection and demonstrate
     relational DBMS concepts clearly.
+    Supports both local .env variables (DB_HOST, DB_PORT, DB_USER, DB_PASSWORD,
+    DB_NAME) and Railway MySQL environment variables (MYSQL_URL or MYSQLHOST).
 """
 
 import os
+from urllib.parse import urlparse
 import mysql.connector
 from mysql.connector import pooling
 from dotenv import load_dotenv
@@ -19,6 +22,35 @@ load_dotenv()
 _pool = None
 
 
+def get_db_config(include_database: bool = True) -> dict:
+    """
+    Resolve MySQL connection settings from DB_* env vars, falling back to
+    Railway's MYSQL_URL or MYSQLHOST/MYSQLPORT/MYSQLUSER/MYSQLPASSWORD/MYSQLDATABASE.
+    """
+    mysql_url = os.getenv("MYSQL_URL") or os.getenv("DATABASE_URL")
+    if mysql_url and not os.getenv("DB_HOST"):
+        parsed = urlparse(mysql_url)
+        cfg = {
+            "host": parsed.hostname or "127.0.0.1",
+            "port": parsed.port or 3306,
+            "user": parsed.username or "root",
+            "password": parsed.password or "",
+        }
+        db_name = os.getenv("DB_NAME") or (parsed.path.lstrip("/") if parsed.path else "") or "campus_placement_db"
+    else:
+        cfg = {
+            "host": os.getenv("DB_HOST") or os.getenv("MYSQLHOST") or "127.0.0.1",
+            "port": int(os.getenv("DB_PORT") or os.getenv("MYSQLPORT") or "3306"),
+            "user": os.getenv("DB_USER") or os.getenv("MYSQLUSER") or "root",
+            "password": os.getenv("DB_PASSWORD") or os.getenv("MYSQLPASSWORD") or "",
+        }
+        db_name = os.getenv("DB_NAME") or os.getenv("MYSQLDATABASE") or "campus_placement_db"
+
+    if include_database:
+        cfg["database"] = db_name
+    return cfg
+
+
 def get_pool() -> pooling.MySQLConnectionPool:
     """
     Lazily initializes and returns a MySQL connection pool.
@@ -26,18 +58,15 @@ def get_pool() -> pooling.MySQLConnectionPool:
     """
     global _pool
     if _pool is None:
+        cfg = get_db_config(include_database=True)
         _pool = pooling.MySQLConnectionPool(
             pool_name="campus_placement_pool",
             pool_size=8,
             pool_reset_session=True,
-            host=os.getenv("DB_HOST", "127.0.0.1"),
-            port=int(os.getenv("DB_PORT", "3306")),
-            user=os.getenv("DB_USER", "root"),
-            password=os.getenv("DB_PASSWORD", ""),
-            database=os.getenv("DB_NAME", "campus_placement_db"),
             charset="utf8mb4",
             collation="utf8mb4_unicode_ci",
             autocommit=False,
+            **cfg,
         )
     return _pool
 

@@ -33,12 +33,15 @@ from flask import (
     url_for,
 )
 from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from db import call_stored_proc, execute_write, get_connection, query_all, query_one
 
 load_dotenv()
 
 app = Flask(__name__)
+# Trust reverse-proxy headers (Railway/Render) for HTTPS scheme and host
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 # Read session signing key from environment; fall back to random in-memory bytes
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 
@@ -1164,4 +1167,6 @@ def sql_console():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="127.0.0.1", port=5000)
+    port = int(os.getenv("PORT", "5000"))
+    debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(debug=debug, host="0.0.0.0", port=port)

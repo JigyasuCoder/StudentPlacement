@@ -125,6 +125,30 @@ Open your browser and visit: **http://127.0.0.1:5000**
 
 ---
 
+## Deploying to Railway (Public Link for Anyone to Test)
+
+Railway lets you host **Python Flask** and **MySQL 8** together and gives you a public HTTPS URL.
+
+1. **Push this project to GitHub** (already pre-configured with `Procfile`, `nixpacks.toml`, `railway.json`, `gunicorn`, and `init_db.py`).
+2. **Create a Railway Project**:
+   - Go to [railway.com](https://railway.com) -> **New Project** -> **Deploy from GitHub repo** and select your repository.
+   - Click **+ New** -> **Database** -> **Add MySQL** inside the same Railway project.
+3. **Configure Environment Variables** on your Flask web service (**Variables** tab):
+   - `FLASK_SECRET_KEY` = any random hex string
+   - `DB_NAME` = `campus_placement_db`
+   - Reference the MySQL service variables (or set `MYSQL_URL` = `${{MySQL.MYSQL_URL}}` — `db.py` reads `MYSQL_URL` and `MYSQL*` automatically!).
+4. **Initialize the Railway MySQL Database** (one-time step):
+   - Copy the **Public Networking** `MYSQL_PUBLIC_URL` from your Railway MySQL service's **Variables** / **Connect** tab.
+   - Run locally once:
+     ```bash
+     MYSQL_URL="mysql://root:PASSWORD@HOST:PORT/railway" python init_db.py
+     ```
+     *(Or use the `mysql` CLI with `schema.sql`, `features.sql`, and `seed.sql`.)*
+5. **Generate Public Domain**:
+   - In your Flask service's **Settings** -> **Networking** -> click **Generate Domain** to get your shareable `https://...up.railway.app` link.
+
+---
+
 ## Viva Demonstration Tips
 
 1. **Trigger Demo (`trg_validate_application`)**: Sign in as a Student (e.g., `1RV23ME015`), uncheck **Eligible Only** on the Open Drives page, and click **Test Trigger Apply** on a CSE-only or high-CGPA job (or click **Test Deadline Trigger** on a closed job) to show the MySQL `SIGNAL SQLSTATE '45000'` error surfaced in the UI.
